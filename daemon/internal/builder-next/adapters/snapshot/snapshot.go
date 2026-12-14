@@ -387,7 +387,7 @@ func (s *snapshotter) remove(ctx context.Context, key string) error {
 
 	if l != nil {
 		s.mu.Lock()
-		delete(s.refs, key)
+		s.removeRefs(l)
 		s.mu.Unlock()
 		_, err := s.opt.LayerStore.Release(l)
 		return err
@@ -398,6 +398,16 @@ func (s *snapshotter) remove(ctx context.Context, key string) error {
 	}
 
 	return s.opt.GraphDriver.Remove(id)
+}
+
+// removeRefs removes every snapshot-key alias for a layer before its handle
+// is released. A layer can be referenced by multiple keys after a restart.
+func (s *snapshotter) removeRefs(l layer.Layer) {
+	for refKey, ref := range s.refs {
+		if ref == l {
+			delete(s.refs, refKey)
+		}
+	}
 }
 
 func (s *snapshotter) Commit(ctx context.Context, name, key string, opts ...snapshots.Opt) error {
